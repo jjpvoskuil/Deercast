@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import Icon from "./Icon.jsx";
-import DeerView from "./DeerArt.jsx";
+import DeerView, { TopView } from "./DeerArt.jsx";
 import NumInput from "./NumInput.jsx";
 import { GroundChip, ThemeButton } from "./Shell.jsx";
 import { CARDINALS, degToCardinal, destination, YD } from "./lib/geo.js";
@@ -89,7 +89,7 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
   const passed = arrow.startsWith("Pass-through");
   let planKey = primary;
   if (sign && sign !== primary && useSign) planKey = sign;
-  const boneDefault = passed ? "yes" : partial || ss?.bone === "Low" ? "no" : "yes";
+  const boneDefault = "yes"; // always starts on "Yes / not sure" (John, 12-02); "Stopped at bone" is your call
   if (stopped && (boneChoice ?? boneDefault) === "no" && !(sign && sign !== primary && useSign)) planKey = stopped;
   const O = OUTCOMES[planKey];
   let wait = O.wait_min;
@@ -264,7 +264,7 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
             <p><b>Blood sign to expect:</b> {O.blood}</p>
           </>}
           {ARROW_NOTES[arrow] && <p className="confirm small">{ARROW_NOTES[arrow]}{partial && O.lethal && O.wait_min >= 120 ? " Wait time increased by half for this hit." : ""}</p>}
-          {!res.missed && <details className="more-box"><summary>Arrow path diagram</summary><PathDiagram res={res} mirror={mirror} /></details>}
+          {!res.missed && <details className="more-box"><summary>Arrow path diagram</summary><PathDiagram res={res} mirror={mirror} buck={buck} /></details>}
         </section>
       )}
 
@@ -324,30 +324,36 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
 }
 const Row3 = ({ a, b, c }) => <><span>{a}</span><span>{b}</span><span className="muted small">{c}</span></>;
 
-function PathDiagram({ res, mirror }) {
+/** Arrow path from above and from the side: the drawn deer over its organs, with a slider (12-02, John). */
+function PathDiagram({ res, mirror, buck }) {
+  const [see, setSee] = useState(50);
   const ys = mirror ? -1 : 1;
   const hit = new Set(res.hits.map((h) => h.key));
-  const view = (i, j, title, yMin, yMax) => {
+  const arrow = (i, j) => {
     const sy = (v) => -(j === 1 ? v * ys : v);
     const e = res.entry, x = res.exit;
     const len = Math.hypot(x[0] - e[0], x[1] - e[1], x[2] - e[2]) || 1;
     const src = e.map((v, k) => v - (9 * (x[k] - e[k])) / len);
-    return (
-      <figure className="diagram">
-        <figcaption className="muted small">{title}</figcaption>
-        <svg viewBox={`-30 ${-yMax} 76 ${yMax - yMin}`} role="img" aria-label={title}>
-          <rect x="-30" y={-yMax} width="76" height={yMax - yMin} fill="#33402f" />
-          {BODY.filter((p) => !(j === 1 && p.key.startsWith("leg"))).map((p) => <ellipse key={p.key} cx={p.center[i]} cy={sy(p.center[j])} rx={p.semi[i]} ry={p.semi[j]} fill={p.color} opacity="0.55" />)}
-          {ORGANS.map((p) => <ellipse key={p.key} cx={p.center[i]} cy={sy(p.center[j])} rx={p.semi[i]} ry={p.semi[j]} fill={p.color} opacity={hit.has(p.key) ? 0.95 : 0.3} stroke={hit.has(p.key) ? "#fff" : "none"} strokeWidth="0.4" />)}
-          <line x1={src[i]} y1={sy(src[j])} x2={e[i]} y2={sy(e[j])} stroke="#ffd60a" strokeWidth="0.4" strokeDasharray="1 1" />
-          <line x1={e[i]} y1={sy(e[j])} x2={x[i]} y2={sy(x[j])} stroke="#ff8c1a" strokeWidth="1" markerEnd="url(#ah)" />
-          <circle cx={e[i]} cy={sy(e[j])} r="1.2" fill="#ff3b30" />
-          <defs><marker id="ah" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#ff8c1a" /></marker></defs>
-        </svg>
-      </figure>
-    );
+    const mk = `ah${i}${j}`;
+    return (<g>
+      <defs><marker id={mk} markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#ff8c1a" /></marker></defs>
+      <line x1={src[i]} y1={sy(src[j])} x2={e[i]} y2={sy(e[j])} stroke="#ffd60a" strokeWidth="0.5" strokeDasharray="1 1" />
+      <line x1={e[i]} y1={sy(e[j])} x2={x[i]} y2={sy(x[j])} stroke="#ff8c1a" strokeWidth="1" markerEnd={`url(#${mk})`} />
+      <circle cx={e[i]} cy={sy(e[j])} r="1.2" fill="#ff3b30" stroke="#fff" strokeWidth="0.25" />
+    </g>);
   };
-  return <>{view(0, 1, "Top view (head →) · yellow dots = from you", -15, 15)}{view(0, 2, "Side view (head →)", -37, 26)}</>;
+  return <>
+    <label className="field see-inside"><span>See inside: <b>{see === 0 ? "the deer" : see === 100 ? "organs only" : `${see}%`}</b></span>
+      <div className="see-row"><span className="small">🦌</span><input type="range" className="range" min="0" max="100" step="5" value={see} onChange={(e) => setSee(+e.target.value)} /><span className="small">🫀</span></div></label>
+    <figure className="diagram">
+      <figcaption className="muted small">Top view (head →) · yellow dots = from you</figcaption>
+      <TopView ys={ys} see={see} hitKeys={hit} buck={buck} box={[-30, 46, -15, 15]} label="Arrow path seen from above">{arrow(0, 1)}</TopView>
+    </figure>
+    <figure className="diagram">
+      <figcaption className="muted small">Side view (head →)</figcaption>
+      <DeerView yaw={mirror ? 180 : 0} pitch={0} flip={mirror ? 1 : -1} buck={buck} see={see} hitKeys={hit} box={[-30, 46, -37, 36]} label="Arrow path seen from the side">{arrow(0, 2)}</DeerView>
+    </figure>
+  </>;
 }
 
 /** Probability search map around the hit site (Leaflet). */

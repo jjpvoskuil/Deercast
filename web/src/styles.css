@@ -522,3 +522,7 @@ html.ios-short { --tab-pad: 0px; }
 .update-pop > span { flex: 1; min-width: 0; }
 .update-pop .link { padding: 6px 2px; }
 @keyframes pop-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Arrow path diagram slider */
+.see-inside .see-row { display: flex; align-items: center; gap: 10px; }
+.see-inside .see-row .range { flex: 1; }

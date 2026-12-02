@@ -3,6 +3,7 @@
 // and placed with the same projection the arrow is traced with, so organs sit where the shot math puts them.
 // Each organ's drawing fills its model ellipsoid (unit square → that organ's x/z half-sizes), and paired parts
 // (legs, ears, lungs, shoulders) sit at their own left/right depth, so quartering angles show real parallax.
+import { useId } from "react";
 import { BODY, DECOR, ORGANS, VIEW, depth, outline, viewBasis } from "./lib/shot.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -55,7 +56,9 @@ const ORGAN_ART = {
 };
 const artFor = (key) => ORGAN_ART[key.replace(/_(l|r)$/, "")] || ORGAN_ART[key] || { d: "M-1,0 C-1,-1 1,-1 1,0 C1,1 -1,1 -1,0 Z" };
 
-export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cross, hitKeys, onTap }) {
+/** `box` = [xMin, xMax, yMin, yMax] in screen inches (default VIEW); `children` draw on top (the arrow-path diagram). */
+export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cross, hitKeys, onTap, box = null, children = null, label = null }) {
+  const U = "da" + useId().replace(/[^a-zA-Z0-9]/g, "") + "-"; // ids unique per picture (two deer can be on one screen)
   const [d, r, u] = viewBasis(yaw, pitch);
   const near = d[1] < 0 ? 1 : -1; // which side (+y = deer's left) faces you
   const torso = BODY[0];
@@ -70,7 +73,8 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
   };
   const ell = (p) => "M" + outline(p, r, u).map(([x, y]) => `${(flip * x).toFixed(2)},${(-y).toFixed(2)}`).join("L") + "Z";
   const skin = Math.max(0, Math.min(1, 1 - see / 100));
-  const W = VIEW.xMax - VIEW.xMin, H = VIEW.yMax - VIEW.yMin;
+  const [bx0, bx1, by0, by1] = box || [VIEW.xMin, VIEW.xMax, VIEW.yMin, VIEW.yMax];
+  const W = bx1 - bx0, H = by1 - by0;
   // paired parts drawn far side first
   const sides = [-near, near];
   const legY = { front: 4, hind: 4 };
@@ -87,56 +91,56 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
     for (const t of tines) antlers.push({ pts: t.map(pr).join(" "), w: 0.85, far: s !== near });
   }
   const legSet = (s, far) => (
-    <g key={s} transform={plane(legY.front * s)} fill={far ? "url(#da-coat-far)" : "url(#da-leg)"}>
+    <g key={s} transform={plane(legY.front * s)} fill={far ? `url(#${U}coat-far)` : `url(#${U}leg)`}>
       <path d={FRONT_LEG} /><path d={HIND_LEG} transform={`translate(0 0)`} />
       <path d={HOOF(13.5)} fill="#1b1410" /><path d={HOOF(-19.6)} fill="#1b1410" />
             {!far && <ellipse cx="-20.6" cy="-24.5" rx="0.8" ry="1.7" fill="#2a1f17" opacity="0.8" />}
     </g>
   );
   return (
-    <svg ref={refEl} className="deer-view" viewBox={`${VIEW.xMin} ${-VIEW.yMax} ${W} ${H}`}
-      onClick={onTap} role="img" aria-label="Deer seen from your position — tap where you hit">
+    <svg ref={refEl} className="deer-view" viewBox={`${bx0} ${-by1} ${W} ${H}`}
+      onClick={onTap} role="img" aria-label={label || "Deer seen from your position — tap where you hit"}>
       <defs>
-        <linearGradient id="da-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#40513b" /><stop offset="0.72" stopColor="#2e3a2b" /><stop offset="1" stopColor="#4a4430" /></linearGradient>
+        <linearGradient id={U + "bg"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#40513b" /><stop offset="0.72" stopColor="#2e3a2b" /><stop offset="1" stopColor="#4a4430" /></linearGradient>
         {/* winter coat: grey-brown, darker along the back, lighter low on the flank */}
-        <linearGradient id="da-coat" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="-12">
+        <linearGradient id={U + "coat"} gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="-12">
           <stop offset="0" stopColor="#5a4634" /><stop offset="0.35" stopColor="#7d6650" /><stop offset="0.75" stopColor="#8f7860" /><stop offset="1" stopColor="#a8957c" />
         </linearGradient>
-        <linearGradient id="da-coat-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5b4a3a" /><stop offset="1" stopColor="#4a3c2f" /></linearGradient>
-        <linearGradient id="da-leg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7a634d" /><stop offset="0.55" stopColor="#8c7559" /><stop offset="1" stopColor="#9b8466" /></linearGradient>
-        <radialGradient id="da-hl" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#f6e9d2" stopOpacity="0.22" /><stop offset="1" stopColor="#f6e9d2" stopOpacity="0" /></radialGradient>
-        <radialGradient id="da-lung" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#f7b2b8" /><stop offset="1" stopColor="#d46a78" /></radialGradient>
-        <radialGradient id="da-heart" cx="0.4" cy="0.4" r="0.7"><stop offset="0" stopColor="#e2463c" /><stop offset="1" stopColor="#9c1712" /></radialGradient>
-        <radialGradient id="da-liver" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#9a3040" /><stop offset="1" stopColor="#5a1420" /></radialGradient>
-        <radialGradient id="da-rumen" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#a9b97a" /><stop offset="1" stopColor="#6f8045" /></radialGradient>
-        <radialGradient id="da-gut" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#e0c79a" /><stop offset="1" stopColor="#b39260" /></radialGradient>
-        <radialGradient id="da-meat" cx="0.45" cy="0.4" r="0.7"><stop offset="0" stopColor="#8a3a30" /><stop offset="1" stopColor="#4a1a16" /></radialGradient>
-        <filter id="da-soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="0.6" /></filter>
-        <filter id="da-soft2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2" /></filter>
-        <filter id="da-fur" x="0" y="0" width="100%" height="100%">
+        <linearGradient id={U + "coat-far"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5b4a3a" /><stop offset="1" stopColor="#4a3c2f" /></linearGradient>
+        <linearGradient id={U + "leg"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7a634d" /><stop offset="0.55" stopColor="#8c7559" /><stop offset="1" stopColor="#9b8466" /></linearGradient>
+        <radialGradient id={U + "hl"} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#f6e9d2" stopOpacity="0.22" /><stop offset="1" stopColor="#f6e9d2" stopOpacity="0" /></radialGradient>
+        <radialGradient id={U + "lung"} cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#f7b2b8" /><stop offset="1" stopColor="#d46a78" /></radialGradient>
+        <radialGradient id={U + "heart"} cx="0.4" cy="0.4" r="0.7"><stop offset="0" stopColor="#e2463c" /><stop offset="1" stopColor="#9c1712" /></radialGradient>
+        <radialGradient id={U + "liver"} cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#9a3040" /><stop offset="1" stopColor="#5a1420" /></radialGradient>
+        <radialGradient id={U + "rumen"} cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#a9b97a" /><stop offset="1" stopColor="#6f8045" /></radialGradient>
+        <radialGradient id={U + "gut"} cx="0.4" cy="0.35" r="0.8"><stop offset="0" stopColor="#e0c79a" /><stop offset="1" stopColor="#b39260" /></radialGradient>
+        <radialGradient id={U + "meat"} cx="0.45" cy="0.4" r="0.7"><stop offset="0" stopColor="#8a3a30" /><stop offset="1" stopColor="#4a1a16" /></radialGradient>
+        <filter id={U + "soft"} x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="0.6" /></filter>
+        <filter id={U + "soft2"} x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2" /></filter>
+        <filter id={U + "fur"} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="2.2 0.7" numOctaves="2" seed="11" result="n" />
           <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.07  0 0 0 0 0.04  0 0 0 1.7 -0.8" />
         </filter>
-        <filter id="da-sponge" x="0" y="0" width="100%" height="100%">
+        <filter id={U + "sponge"} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="3.5" numOctaves="1" seed="3" result="n" />
           <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 2 -1" />
         </filter>
-        <clipPath id="da-clip"><path d={BODY_PATH} transform={plane(0)} />{sides.map((s) => <g key={s} transform={plane(legY.front * s)}><path d={FRONT_LEG} /><path d={HIND_LEG} /></g>)}</clipPath>
+        <clipPath id={U + "clip"}><path d={BODY_PATH} transform={plane(0)} />{sides.map((s) => <g key={s} transform={plane(legY.front * s)}><path d={FRONT_LEG} /><path d={HIND_LEG} /></g>)}</clipPath>
       </defs>
-      <rect x={VIEW.xMin} y={-VIEW.yMax} width={W} height={H} fill="url(#da-bg)" />
-      <ellipse cx="0" cy="36.6" rx="32" ry="2.4" fill="#000" opacity="0.32" filter="url(#da-soft2)" />
+      <rect x={bx0} y={-by1} width={W} height={H} fill={`url(#${U}bg)`} />
+      <ellipse cx="0" cy="36.6" rx="32" ry="2.4" fill="#000" opacity="0.32" filter={`url(#${U}soft2)`} />
 
       {/* ================= inside: meat, ribs, bones, organs */}
       {see > 0 && <g>
-        <g fill="url(#da-meat)">
+        <g fill={`url(#${U}meat)`}>
           <path d={BODY_PATH} transform={plane(0)} />
           {sides.map((s) => <g key={s} transform={plane(legY.front * s)}><path d={FRONT_LEG} /><path d={HIND_LEG} /></g>)}
         </g>
-        <g clipPath="url(#da-clip)">
+        <g clipPath={`url(#${U}clip)`}>
           {organs.map((p) => {
             const art = artFor(p.key), on = hitKeys.has(p.key);
-            const fill = /lung/.test(p.key) ? "url(#da-lung)" : p.key === "heart" ? "url(#da-heart)" : p.key === "liver" ? "url(#da-liver)" : p.key === "rumen" ? "url(#da-rumen)"
-              : p.key === "intestines" ? "url(#da-gut)" : p.color;
+            const fill = /lung/.test(p.key) ? `url(#${U}lung)` : p.key === "heart" ? `url(#${U}heart)` : p.key === "liver" ? `url(#${U}liver)` : p.key === "rumen" ? `url(#${U}rumen)`
+              : p.key === "intestines" ? `url(#${U}gut)` : p.color;
             const st = on ? "#fff" : "#00000055", sw = on ? 0.09 : 0.04;
             return (
               <g key={p.key} transform={organT(p)} opacity={on ? 1 : /shoulder/.test(p.key) ? 0.6 : /lung/.test(p.key) ? 0.82 : p.key === "liver" ? 0.8 : 1}>
@@ -148,7 +152,7 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
                 {art.lines && <g fill="none" stroke="#00000040" strokeWidth="0.035">{art.lines.map((l, i) => <path key={i} d={l} />)}</g>}
                 {art.coils && <g fill="none" stroke="#8a6a40" strokeWidth="0.05">{art.coils.map(([x, y, rr], i) => <circle key={i} cx={x} cy={y} r={rr} />)}</g>}
                 {art.rings && <g stroke="#f3d6d0" strokeWidth="0.06">{[-0.8, -0.5, -0.2, 0.1, 0.4, 0.7].map((x) => <line key={x} x1={x} y1="-0.35" x2={x} y2="0.35" />)}</g>}
-                {/lung/.test(p.key) && <path d={art.d} filter="url(#da-sponge)" opacity="0.5" />}
+                {/lung/.test(p.key) && <path d={art.d} filter={`url(#${U}sponge)`} opacity="0.5" />}
               </g>
             );
           })}
@@ -163,30 +167,30 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
         {legSet(-near, true)}
         <g transform={plane(-near * 3.2)}><path d={EAR} transform={HEADT} fill="#5d4a39" /></g>
         <g transform={plane(0)}>
-          <path d={BODY_PATH} fill="url(#da-coat)" />
+          <path d={BODY_PATH} fill={`url(#${U}coat)`} />
         </g>
         {legSet(near, false)}
-        <g clipPath="url(#da-clip)">
+        <g clipPath={`url(#${U}clip)`}>
           <g transform={plane(0)}>
             {/* muscle volume: light on shoulder and ham, shadow lines where they meet */}
-            <ellipse cx="12" cy="2" rx="7" ry="8" fill="url(#da-hl)" />
-            <ellipse cx="-15" cy="1" rx="7" ry="8" fill="url(#da-hl)" />
-            <ellipse cx="25" cy="13" rx="5" ry="5" fill="url(#da-hl)" />
-            <g fill="none" stroke="#2c2016" strokeLinecap="round" filter="url(#da-soft)" opacity="0.5">
+            <ellipse cx="12" cy="2" rx="7" ry="8" fill={`url(#${U}hl)`} />
+            <ellipse cx="-15" cy="1" rx="7" ry="8" fill={`url(#${U}hl)`} />
+            <ellipse cx="25" cy="13" rx="5" ry="5" fill={`url(#${U}hl)`} />
+            <g fill="none" stroke="#2c2016" strokeLinecap="round" filter={`url(#${U}soft)`} opacity="0.5">
               <path d={SHOULDER_LINE} strokeWidth="1.1" opacity="0.55" /><path d={HAM_LINE} strokeWidth="1.1" opacity="0.5" /><path d={NECK_FOLD} strokeWidth="0.8" opacity="0.5" />
             </g>
             {/* dark dorsal stripe */}
-            <path d="M30,20.5 C26,16.5 20,12.6 15,12 C8,11.4 0,10.4 -8,10.4 C-13,10.6 -16,11.4 -19.5,9.8" fill="none" stroke="#3f3024" strokeWidth="2.4" filter="url(#da-soft2)" opacity="0.7" />
+            <path d="M30,20.5 C26,16.5 20,12.6 15,12 C8,11.4 0,10.4 -8,10.4 C-13,10.6 -16,11.4 -19.5,9.8" fill="none" stroke="#3f3024" strokeWidth="2.4" filter={`url(#${U}soft2)`} opacity="0.7" />
             {/* white belly, brisket shadow, throat patch, face */}
-            <path d="M-10.5,-8.2 C-4,-9.8 4,-10 9.4,-8.9 C4,-8 -4,-7.6 -10.5,-8.2 Z" fill="#efe7d8" filter="url(#da-soft)" opacity="0.85" />
-            <ellipse cx="30.6" cy="11.8" rx="2.6" ry="1.7" fill="#f1ebe0" filter="url(#da-soft)" />
-            <path d="M33,20.8 C35,19.6 37,18.9 38.6,18.4" transform={HEADT} fill="none" stroke="#4b3727" strokeWidth="1.5" filter="url(#da-soft)" opacity="0.75" />
+            <path d="M-10.5,-8.2 C-4,-9.8 4,-10 9.4,-8.9 C4,-8 -4,-7.6 -10.5,-8.2 Z" fill="#efe7d8" filter={`url(#${U}soft)`} opacity="0.85" />
+            <ellipse cx="30.6" cy="11.8" rx="2.6" ry="1.7" fill="#f1ebe0" filter={`url(#${U}soft)`} />
+            <path d="M33,20.8 C35,19.6 37,18.9 38.6,18.4" transform={HEADT} fill="none" stroke="#4b3727" strokeWidth="1.5" filter={`url(#${U}soft)`} opacity="0.75" />
           </g>
-          <rect x={VIEW.xMin} y={-VIEW.yMax} width={W} height={H} filter="url(#da-fur)" opacity="0.5" />
+          <rect x={bx0} y={-by1} width={W} height={H} filter={`url(#${U}fur)`} opacity="0.5" />
         </g>
         <g transform={plane(0)}><g transform={HEADT}>
-          <path d={MUZZLE_BAND} fill="#efe8dc" filter="url(#da-soft)" opacity="0.9" />
-          <ellipse cx="36.5" cy="19.2" rx="1.3" ry="0.9" fill="#ece5d8" opacity="0.6" filter="url(#da-soft)" />
+          <path d={MUZZLE_BAND} fill="#efe8dc" filter={`url(#${U}soft)`} opacity="0.9" />
+          <ellipse cx="36.5" cy="19.2" rx="1.3" ry="0.9" fill="#ece5d8" opacity="0.6" filter={`url(#${U}soft)`} />
           <path d={EYE} fill="#120d09" />
           <circle cx="36.9" cy="19.35" r="0.16" fill="#fff" opacity="0.8" />
           <path d={NOSE} fill="#141010" />
@@ -201,6 +205,7 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
       {/* the organs you hit: outlined through the hide only part-way (Outside shows none — no peeking) */}
       {skin > 0.35 && skin < 1 && organs.filter((p) => hitKeys.has(p.key)).map((p) => <path key={p.key} d={ell(p)} fill="none" stroke="#fff" strokeWidth="0.35" strokeDasharray="1 0.8" opacity="0.9" />)}
 
+      {children}
       {typeof location !== "undefined" && /[?&]outline/.test(location.search) && <ModelOutlines yaw={yaw} pitch={pitch} flip={flip} />}
       {cross && (() => {
         const cx = flip * cross[0], cy = -cross[1];
@@ -219,4 +224,83 @@ export function ModelOutlines({ yaw, pitch, flip }) {
   const [, r, u] = viewBasis(yaw, pitch);
   const ell = (p) => "M" + outline(p, r, u).map(([x, y]) => `${(flip * x).toFixed(2)},${(-y).toFixed(2)}`).join("L") + "Z";
   return <g fill="none" stroke="#0ff" strokeWidth="0.2" opacity="0.8">{[...BODY, ...DECOR, ...ORGANS].map((p) => <path key={p.key} d={ell(p)} />)}</g>;
+}
+
+// ---------------------------------------------------------------- seen from above (arrow-path top view)
+// right half of the outline (x forward, y = deer's left), mirrored for the other side
+const TOP_HALF = [[42.6, 0], [42.3, 1.1, 41.2, 1.8, 40, 1.95], [38, 2.3, 36.5, 3.7, 35, 3.9], [33.4, 4, 31.8, 3.5, 30.6, 3.5],
+  [28.4, 3.6, 26, 4, 23.4, 5.4], [20.4, 7, 18, 8.2, 15.6, 8.6], [10, 9.2, 4, 9.3, 0, 9.1], [-5, 8.6, -9, 8.5, -14, 9],
+  [-17.5, 9.2, -20.6, 8.1, -22.3, 5.8], [-23.3, 4.2, -23.5, 2.6, -23.3, 1.3], [-24.2, 1, -25.2, 0.7, -25.3, 0]];
+const TOP_PATH = (() => {
+  const f = (v) => v.toFixed(2);
+  let p = `M${f(TOP_HALF[0][0])},${f(TOP_HALF[0][1])}`;
+  for (const s of TOP_HALF.slice(1)) p += ` C${f(s[0])},${f(s[1])} ${f(s[2])},${f(s[3])} ${f(s[4])},${f(s[5])}`;
+  const back = [...TOP_HALF].reverse(); // mirror: same curves backwards with y → −y
+  for (let i = 0; i < back.length - 1; i++) {
+    const s = back[i], prev = back[i + 1], end = prev.length === 2 ? prev : [prev[4], prev[5]];
+    p += ` C${f(s[2])},${f(-s[3])} ${f(s[0])},${f(-s[1])} ${f(end[0])},${f(-end[1])}`;
+  }
+  return p + " Z";
+})();
+const TOP_EAR = "M31.4,3.2 C30.4,5.4 28.6,7.6 26.4,8.4 C26.2,6.6 27.8,4.4 29.6,3 Z";
+
+/** The deer from above for the top view of the arrow path: hide over organs (`see` 0–100), arrow drawn by `children`.
+ *  Screen = (x, −y·ys): head to the right; `ys` = −1 mirrors left/right. */
+export function TopView({ ys = 1, see = 0, hitKeys, buck, box, children, label }) {
+  const U = "dt" + useId().replace(/[^a-zA-Z0-9]/g, "") + "-";
+  const [bx0, bx1, by0, by1] = box, W = bx1 - bx0, H = by1 - by0;
+  const T = `matrix(1 0 0 ${-ys} 0 0)`;
+  const skin = Math.max(0, Math.min(1, 1 - see / 100));
+  const organs = [...ORGANS].sort((a, b) => a.center[2] + a.semi[2] - (b.center[2] + b.semi[2])); // lowest first: spine ends on top
+  const organT = (p) => `matrix(${p.semi[0]} 0 0 ${p.semi[1]} ${p.center[0]} ${p.center[1]})`;
+  const beams = buck ? [1, -1].map((s) => [[31, 1.5 * s], [29.5, 5 * s], [31.5, 7.5 * s], [36, 7.6 * s], [40.5, 5.5 * s]]) : [];
+  return (
+    <svg viewBox={`${bx0} ${-by1} ${W} ${H}`} role="img" aria-label={label}>
+      <defs>
+        <linearGradient id={U + "bg"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3f4f38" /><stop offset="1" stopColor="#34412f" /></linearGradient>
+        {/* darker down the spine, lighter at the sides */}
+        <linearGradient id={U + "coat"} gradientUnits="userSpaceOnUse" x1="0" y1="-9.5" x2="0" y2="9.5">
+          <stop offset="0" stopColor="#9a8268" /><stop offset="0.38" stopColor="#7a634d" /><stop offset="0.5" stopColor="#4f3d2e" /><stop offset="0.62" stopColor="#7a634d" /><stop offset="1" stopColor="#9a8268" />
+        </linearGradient>
+        <radialGradient id={U + "meat"} cx="0.5" cy="0.5" r="0.6"><stop offset="0" stopColor="#8a3a30" /><stop offset="1" stopColor="#4a1a16" /></radialGradient>
+        <filter id={U + "fur"} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.7 2.2" numOctaves="2" seed="5" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.07  0 0 0 0 0.04  0 0 0 1.7 -0.8" />
+        </filter>
+        <filter id={U + "soft"} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.8" /></filter>
+        <clipPath id={U + "clip"}><path d={TOP_PATH} transform={T} /></clipPath>
+      </defs>
+      <rect x={bx0} y={-by1} width={W} height={H} fill={`url(#${U}bg)`} />
+      {see > 0 && <g>
+        <path d={TOP_PATH} transform={T} fill={`url(#${U}meat)`} />
+        <g clipPath={`url(#${U}clip)`}><g transform={T}>
+          {organs.map((p) => {
+            const art = artFor(p.key), on = hitKeys.has(p.key);
+            const st = on ? "#fff" : "#00000055";
+            return (
+              <g key={p.key} transform={organT(p)} opacity={on ? 1 : /lung/.test(p.key) ? 0.85 : 1}>
+                {art.vert ? Array.from({ length: Math.max(6, Math.round(p.semi[0] / 1.6)) }, (_, i, _a, n = Math.max(6, Math.round(p.semi[0] / 1.6))) =>
+                  <rect key={i} x={-1 + (i * 2) / n + 0.24 / n} y={-0.62} width={1.52 / n} height={1.24} rx={0.7 / n} fill="#e4d9c2" stroke={st} strokeWidth="0.04" />)
+                  : art.tube ? <rect x="-1" y="-0.7" width="2" height="1.4" rx="0.7" fill={p.color} stroke={st} strokeWidth="0.04" />
+                  : <path d={art.d} fill={p.color} stroke={st} strokeWidth={on ? 0.08 : 0.03} />}
+              </g>
+            );
+          })}
+        </g></g>
+      </g>}
+      {skin > 0 && <g opacity={skin}>
+        <g transform={T}>
+          <path d={TOP_EAR} fill="#6f5a45" /><path d={TOP_EAR} transform="scale(1 -1)" fill="#6f5a45" />
+          <path d={TOP_PATH} fill={`url(#${U}coat)`} />
+          <ellipse cx="13" cy="0" rx="6" ry="6.5" fill="#f6e9d2" opacity="0.08" filter={`url(#${U}soft)`} />
+          <ellipse cx="-15" cy="0" rx="6" ry="7" fill="#f6e9d2" opacity="0.08" filter={`url(#${U}soft)`} />
+          <path d="M-23.3,1.1 C-24.4,0.8 -25.3,0.5 -25.3,0 C-25.3,-0.5 -24.4,-0.8 -23.3,-1.1 Z" fill="#5e4836" />
+          <ellipse cx="41.6" cy="0" rx="0.8" ry="0.9" fill="#141010" />
+        </g>
+        <g clipPath={`url(#${U}clip)`}><rect x={bx0} y={-by1} width={W} height={H} filter={`url(#${U}fur)`} opacity="0.5" /></g>
+        {beams.map((b, i) => <polyline key={i} points={b.map(([x, y]) => `${x},${-y * ys}`).join(" ")} fill="none" stroke="#cdbd9b" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />)}
+      </g>}
+      {children}
+    </svg>
+  );
 }
