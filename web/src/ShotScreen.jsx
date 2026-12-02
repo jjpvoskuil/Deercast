@@ -48,8 +48,9 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
   const yaw = ANGLES[yawIdx][0];
   const [side, setSide] = useState("Left");
   const [buck, setBuck] = useState(true);
-  const [see, setSee] = useState(() => { const v = +localStorage.getItem("deercast.shot.see"); return Number.isFinite(v) && localStorage.getItem("deercast.shot.see") != null ? v : 35; });
-  useEffect(() => { localStorage.setItem("deercast.shot.see", String(see)); }, [see]);
+  // Outside (default, every time) / Inside — place the shot on the hide first, so where the organs are can't nudge
+  // where you say you hit (John, 12-02). Not remembered between uses on purpose.
+  const [inside, setInside] = useState(false);
   const [weapon, setWeapon] = useState("Bow");   // category the hit model uses
   const [weaponId, setWeaponId] = useState(null); // which of your bows/guns (lib/gear.js)
   const [dist, setDist] = useState(20);
@@ -210,9 +211,10 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
       {isHit && <section className="card">
         <span className="h2">3 · Tap where you hit</span>
         <p className="muted small">Set the angle first, then tap the deer where the arrow/bullet went in.</p>
-        <label className="field see-inside"><span>See inside: <b>{see === 0 ? "the deer" : see === 100 ? "organs only" : `${see}%`}</b></span>
-          <div className="see-row"><span className="small">🦌</span><input type="range" className="range" min="0" max="100" step="5" value={see} onChange={(e) => setSee(+e.target.value)} /><span className="small">🫀</span></div></label>
-        <DeerView refEl={svgRef} yaw={yaw} pitch={pitch} flip={flip} buck={buck} see={see} cross={cross} hitKeys={new Set((res?.hits || []).map((h) => h.key))} onTap={onTap} />
+        <div className="seg see-seg" role="group" aria-label="Show">
+          {[[false, "🦌 Outside"], [true, "🫀 Inside"]].map(([v, l]) => <button key={l} className={inside === v ? "on" : ""} aria-pressed={inside === v} onClick={() => setInside(v)}>{l}</button>)}
+        </div>
+        <DeerView refEl={svgRef} yaw={yaw} pitch={pitch} flip={flip} buck={buck} see={inside ? 100 : 0} cross={cross} hitKeys={new Set((res?.hits || []).map((h) => h.key))} onTap={onTap} />
         {cross ? (
           <div className="nudge">
             <button className="btn sm" aria-label="Left" onClick={() => nudge(-1, 0)}>◀</button>

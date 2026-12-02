@@ -198,8 +198,8 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
         {antlers.map((a, i) => <polyline key={i} points={a.pts} fill="none" stroke={a.far ? "#8d7c62" : "#cdbd9b"} strokeWidth={a.w} strokeLinecap="round" strokeLinejoin="round" />)}
         {antlers.filter((a) => !a.far).map((a, i) => <polyline key={`h${i}`} points={a.pts} fill="none" stroke="#f3ecdc" strokeWidth={a.w * 0.35} strokeLinecap="round" strokeLinejoin="round" opacity="0.6" transform="translate(-0.15 -0.2)" />)}
       </g>}
-      {/* the organs you hit stay outlined through the hide */}
-      {skin > 0.35 && organs.filter((p) => hitKeys.has(p.key)).map((p) => <path key={p.key} d={ell(p)} fill="none" stroke="#fff" strokeWidth="0.35" strokeDasharray="1 0.8" opacity="0.9" />)}
+      {/* the organs you hit: outlined through the hide only part-way (Outside shows none — no peeking) */}
+      {skin > 0.35 && skin < 1 && organs.filter((p) => hitKeys.has(p.key)).map((p) => <path key={p.key} d={ell(p)} fill="none" stroke="#fff" strokeWidth="0.35" strokeDasharray="1 0.8" opacity="0.9" />)}
 
       {typeof location !== "undefined" && /[?&]outline/.test(location.search) && <ModelOutlines yaw={yaw} pitch={pitch} flip={flip} />}
       {cross && (() => {
