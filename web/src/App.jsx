@@ -12,7 +12,7 @@ import TrackMode from "./TrackMode.jsx";
 import HuntMap from "./HuntMap.jsx";
 import { shotSighting } from "./lib/huntmap.js";
 import { resolveTheme } from "./lib/theme.js";
-import { useUpdate } from "./lib/update.js";
+import { applyUpdate, useUpdate } from "./lib/update.js";
 import { CHAT_READ } from "./Chat.jsx";
 const NAMES = { map: null }; // app users' names for helping track
 
@@ -143,7 +143,9 @@ export default function App() {
 
   const ground = (grounds || []).find((g) => g.id === gid) || (grounds || [])[0];
   const theme = useTheme(ground?.home || HOME);
-  const update = useUpdate(); // a newer build is published → dot on More + "Update" row
+  const update = useUpdate(); // a newer build is published → pop-up + dot on More + "Update" row
+  // pop-up like Fishin Magician's (12-02, John); "Later" hides it until the next build
+  const [laterId, setLaterId] = useState(() => localStorage.getItem("deercast.update.later") || "");
   // unread chat: newest message from someone else vs. when you last looked (checked every minute)
   const [chatNew, setChatNew] = useState(false);
   const checkChat = useCallback(async () => {
@@ -281,6 +283,13 @@ export default function App() {
       <Menu open={menu} update={update} onClose={() => setMenu(false)} ground={ground} grounds={grounds} onGround={setGid} theme={theme}
         email={session.user.email} onSignOut={signOut} onManage={() => { setMenu(false); go("more"); setMorePage("grounds"); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
+      {update && update.id !== laterId && overlay?.kind !== "track" && (
+        <div className="update-pop" role="status">
+          <span><b>New version ready</b></span>
+          <button className="btn primary sm" onClick={() => applyUpdate(update)}>Update</button>
+          <button className="link" onClick={() => { localStorage.setItem("deercast.update.later", update.id); setLaterId(update.id); }}>Later</button>
+        </div>
+      )}
     </>
   );
 }
