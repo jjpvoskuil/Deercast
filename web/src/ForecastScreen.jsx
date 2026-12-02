@@ -192,7 +192,8 @@ export default function ForecastScreen({ ground, data, theme, onMenu, demo, acti
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="name">{r.stand.name}</div>
                   <div className="muted small">{r.reasons.join(" · ")}</div>
-                  <div className="muted small breakdown">Activity {r.activity.toFixed(1)} × wind fit {r.nHours ? `${Math.round(r.fit * 100)}%` : "unknown"} → ×{(0.35 + 0.65 * r.fit).toFixed(2)} × history ×{r.history.toFixed(2)}</div>
+                  <div className="small"><b>Best hour {r.activity.toFixed(1)}</b>{r.bestTime ? ` at ${new Date(r.bestTime).toLocaleTimeString([], { hour: "numeric", timeZone: tz })}` : ""}</div>
+                  <div className="muted small breakdown">Best hour {r.activity.toFixed(1)} × wind fit {r.nHours ? `${Math.round(r.fit * 100)}%` : "unknown"} → ×{(0.35 + 0.65 * r.fit).toFixed(2)} × history ×{r.history.toFixed(2)}</div>
                 </div>
                 <span className="big" style={{ fontSize: 24, color: `var(--s${tone(r.score)}-text)` }}>{r.score.toFixed(1)}</span>
               </div>

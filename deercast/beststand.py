@@ -77,7 +77,8 @@ def rank(stands: list[dict], day_df: pd.DataFrame, session: str, hunts: list[dic
                 notes.append(("downhill" if phase == "down" else "uphill", d["thermal_to"]))
         known = [o for o in oks if o is not None]
         fit = (sum(known) / len(known)) if known else 0.5
-        top = hrs["score"].nlargest(min(3, len(hrs))).mean()
+        # the session's single best hour (was the mean of the top 3 — John, 12-02: show the best score for the sit)
+        top = float(hrs["score"].max())
         seen, hours = history_rates(hunts, f"Stand: {s['name']}", session)
         rate = (seen + prior * K) / (hours + K)
         hist = max(0.7, min(1.4, rate / prior)) if prior > 0 else 1.0

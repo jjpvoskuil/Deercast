@@ -54,8 +54,9 @@ export function rank(stands, dayRows, session, hunts, slopes = {}, hourOf = isoH
     const known = oks.filter((o) => o !== null);
     const good = known.filter(Boolean).length;
     const fit = known.length ? good / known.length : 0.5;
-    const tops = hrs.map((r) => r.score).sort((a, b) => b - a).slice(0, Math.min(3, hrs.length));
-    const top = tops.reduce((a, b) => a + b, 0) / tops.length;
+    // the session's single best hour (was the mean of the top 3 — John, 12-02: show the best score for the sit)
+    const bestRow = hrs.reduce((a, b) => (b.score > a.score ? b : a));
+    const top = bestRow.score;
     const [seen, hours] = historyRates(hunts, `Stand: ${s.name}`, session, hourOf);
     const rate = (seen + prior * K) / (hours + K);
     const hist = prior > 0 ? Math.max(0.7, Math.min(1.4, rate / prior)) : 1.0;
@@ -63,7 +64,7 @@ export function rank(stands, dayRows, session, hunts, slopes = {}, hourOf = isoH
     const reasons = [known.length ? `scent fits ${good}/${known.length} legal hours` : "no good winds set for this stand"];
     if (notes.length) { const [way, to] = notes[Math.floor(notes.length / 2)]; reasons.push(`thermals pull scent ${way} to ${degToCardinal(to)}`); }
     if (hours >= 1) reasons.push(`${seen.toFixed(0)} deer in ${hours.toFixed(1)} logged ${session.toLowerCase()} hours`);
-    return { stand: s, score, activity: top, fit, fitHours: good, nHours: known.length, history: hist, reasons };
+    return { stand: s, score, activity: top, bestTime: bestRow.time, fit, fitHours: good, nHours: known.length, history: hist, reasons };
   });
   return out.sort((a, b) => b.score - a.score);
 }
