@@ -512,6 +512,10 @@ html.ios-short { --tab-pad: 0px; }
 .email-signin { margin-top: 14px; width: 100%; max-width: 340px; text-align: left; }
 .email-signin .btn-row { display: flex; justify-content: space-between; margin-top: 8px; }
 
+/* Hit analysis: hide ↔ organs slider */
+.see-inside .see-row { display: flex; align-items: center; gap: 10px; }
+.see-inside .see-row .range { flex: 1; }
+
 /* "New version ready" pop-up (above the tab bar) */
 .update-pop { position: absolute; left: 12px; right: 12px; bottom: calc(var(--tabbar) + 14px); z-index: 1190; display: flex; align-items: center; gap: 12px;
   background: var(--card); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px;

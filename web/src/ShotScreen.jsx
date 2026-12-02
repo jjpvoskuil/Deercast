@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import Icon from "./Icon.jsx";
+import DeerView from "./DeerArt.jsx";
 import NumInput from "./NumInput.jsx";
 import { GroundChip, ThemeButton } from "./Shell.jsx";
 import { CARDINALS, degToCardinal, destination, YD } from "./lib/geo.js";
@@ -47,7 +48,8 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
   const yaw = ANGLES[yawIdx][0];
   const [side, setSide] = useState("Left");
   const [buck, setBuck] = useState(true);
-  const [vitals, setVitals] = useState(true);
+  const [see, setSee] = useState(() => { const v = +localStorage.getItem("deercast.shot.see"); return Number.isFinite(v) && localStorage.getItem("deercast.shot.see") != null ? v : 35; });
+  useEffect(() => { localStorage.setItem("deercast.shot.see", String(see)); }, [see]);
   const [weapon, setWeapon] = useState("Bow");   // category the hit model uses
   const [weaponId, setWeaponId] = useState(null); // which of your bows/guns (lib/gear.js)
   const [dist, setDist] = useState(20);
@@ -185,7 +187,6 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
         <div className="seg">{["Left", "Right"].map((s) => <button key={s} className={side === s ? "on" : ""} onClick={() => setSide(s)}>{s} side toward you</button>)}</div>
         <div className="toggles">
           <label className="toggle"><input type="checkbox" checked={buck} onChange={(e) => setBuck(e.target.checked)} /><span className="track"><span className="knob" /></span><span>Buck</span></label>
-          <label className="toggle"><input type="checkbox" checked={vitals} onChange={(e) => setVitals(e.target.checked)} /><span className="track"><span className="knob" /></span><span>Show vitals</span></label>
         </div>
       </section>
 
@@ -209,7 +210,9 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
       {isHit && <section className="card">
         <span className="h2">3 · Tap where you hit</span>
         <p className="muted small">Set the angle first, then tap the deer where the arrow/bullet went in.</p>
-        <DeerView refEl={svgRef} yaw={yaw} pitch={pitch} flip={flip} buck={buck} vitals={vitals} cross={cross} hitKeys={new Set((res?.hits || []).map((h) => h.key))} onTap={onTap} />
+        <label className="field see-inside"><span>See inside: <b>{see === 0 ? "the deer" : see === 100 ? "organs only" : `${see}%`}</b></span>
+          <div className="see-row"><span className="small">🦌</span><input type="range" className="range" min="0" max="100" step="5" value={see} onChange={(e) => setSee(+e.target.value)} /><span className="small">🫀</span></div></label>
+        <DeerView refEl={svgRef} yaw={yaw} pitch={pitch} flip={flip} buck={buck} see={see} cross={cross} hitKeys={new Set((res?.hits || []).map((h) => h.key))} onTap={onTap} />
         {cross ? (
           <div className="nudge">
             <button className="btn sm" aria-label="Left" onClick={() => nudge(-1, 0)}>◀</button>
@@ -319,44 +322,6 @@ export default function ShotScreen({ db, ground, data, demo, theme, onMenu, save
 }
 const Row3 = ({ a, b, c }) => <><span>{a}</span><span>{b}</span><span className="muted small">{c}</span></>;
 
-/** Shooter's-eye view drawn as vector shapes from the anatomy model (replaces the matplotlib image). */
-function DeerView({ refEl, yaw, pitch, flip, buck, vitals, cross, hitKeys, onTap }) {
-  const [d, r, u] = viewBasis(yaw, pitch);
-  const body = [...BODY, ...DECOR].sort((a, b) => depth(b, d) - depth(a, d));
-  const organs = [...ORGANS].sort((a, b) => depth(b, d) - depth(a, d));
-  const belly = { center: [2, 0, -6.5], semi: [15, 6.5, 3.5] };
-  const antlers = [];
-  if (buck) for (const s of [1, -1]) {
-    const beam = [[31, 1.5 * s, 21], [29, 5 * s, 26], [31, 7 * s, 29], [36, 6.5 * s, 31], [40, 4.5 * s, 30.5]];
-    const tines = [[[30.5, 6 * s, 28], [31, 6.5 * s, 33]], [[34, 7 * s, 30.5], [34.5, 7.5 * s, 35]], [[37.5, 5.8 * s, 31], [38.5, 6 * s, 34.5]]];
-    for (const line of [beam, ...tines]) antlers.push(line.map((p) => project(p, r, u)));
-  }
-  const pl = (pts) => pts.map(([x, y]) => `${(flip * x).toFixed(2)},${(-y).toFixed(2)}`).join(" ");
-  return (
-    <svg ref={refEl} className="deer-view" viewBox={`${VIEW.xMin} ${-VIEW.yMax} ${VIEW.xMax - VIEW.xMin} ${VIEW.yMax - VIEW.yMin}`}
-      onClick={onTap} role="img" aria-label="Deer seen from your position — tap where you hit">
-      <rect x={VIEW.xMin} y={-VIEW.yMax} width={VIEW.xMax - VIEW.xMin} height={VIEW.yMax - VIEW.yMin} fill="#33402f" />
-      <ellipse cx="0" cy="36.5" rx="35" ry="3" fill="#000" opacity="0.25" />
-      {body.map((p) => <path key={p.key} d={pathOf(outline(p, r, u), flip)} fill={depth(p, d) > 2 ? shade(p.color, 0.78) : p.color} />)}
-      {antlers.map((pts, i) => <polyline key={i} points={pl(pts)} fill="none" stroke="#e6d8b8" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />)}
-      <path d={pathOf(outline(belly, r, u), flip)} fill="#c9ad84" opacity="0.35" />
-      {vitals && organs.map((p) => {
-        const on = hitKeys.has(p.key);
-        return <path key={p.key} d={pathOf(outline(p, r, u), flip)} fill={p.color} opacity={on ? 0.75 : 0.38} stroke={on ? "#fff" : "none"} strokeWidth="0.35" />;
-      })}
-      {cross && (() => {
-        const cx = flip * cross[0], cy = -cross[1];
-        return <g stroke="#ff3b30" strokeWidth="0.65" strokeLinecap="round" fill="none">
-          <circle cx={cx} cy={cy} r="3.2" />
-          {[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => <line key={`${a}${b}`} x1={cx + a * 1.2} y1={cy + b * 1.2} x2={cx + a * 6} y2={cy + b * 6} />)}
-          <circle cx={cx} cy={cy} r="0.5" fill="#ff3b30" />
-        </g>;
-      })()}
-    </svg>
-  );
-}
-
-/** Top and side views of the arrow path through the body. */
 function PathDiagram({ res, mirror }) {
   const ys = mirror ? -1 : 1;
   const hit = new Set(res.hits.map((h) => h.key));
