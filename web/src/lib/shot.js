@@ -23,7 +23,7 @@ export const ORGANS = [
   P("neck_spine", "Neck spine", [23, 0, 12], [9, 1.1, 1.1], "bone", "#f2efe6"),
   P("neck_vessels", "Windpipe / carotid / jugular", [23, 0, 8], [9, 1.6, 1.6], "organ", "#d0505a"),
   P("aorta", "Aorta & major vessels", [4, 0, 6.6], [15, 1.0, 1.0], "organ", "#c0202a"),
-  P("heart", "Heart", [12.5, 0, -4.5], [3, 2.4, 3.2], "organ", "#d7261e"),
+  P("heart", "Heart", [10, 0, -5.2], [3, 2.4, 3.2], "organ", "#d7261e"),
   P("lung_l", "Left lung", [9, 3.2, 1.5], [7.5, 3.2, 6], "organ", "#f08a96"),
   P("lung_r", "Right lung", [9, -3.2, 1.5], [7.5, 3.2, 6], "organ", "#f08a96"),
   P("liver", "Liver", [-0.5, -1.5, -0.5], [3.2, 5.5, 6.5], "organ", "#7a1f2b"),

@@ -74,7 +74,10 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
   // paired parts drawn far side first
   const sides = [-near, near];
   const legY = { front: 4, hind: 4 };
-  const organs = [...ORGANS].sort((a, b) => depth(b, d) - depth(a, d));
+  // drawn far to near, except the heart and liver go last so you can see them (from the side the near lung and the
+  // stomach would hide them) — John, 12-02
+  const onTop = ["liver", "heart"];
+  const organs = [...ORGANS].sort((a, b) => (onTop.indexOf(a.key) - onTop.indexOf(b.key)) || (depth(b, d) - depth(a, d)));
   const antlers = [];
   if (buck) for (const s of sides) {
     const beam = [[31, 1.5 * s, 21.5], [29, 5 * s, 26], [31, 7 * s, 29], [36, 6.5 * s, 31], [40, 4.5 * s, 30.5]];
@@ -136,7 +139,7 @@ export default function DeerView({ refEl, yaw, pitch, flip, buck, see = 35, cros
               : p.key === "intestines" ? "url(#da-gut)" : p.color;
             const st = on ? "#fff" : "#00000055", sw = on ? 0.09 : 0.04;
             return (
-              <g key={p.key} transform={organT(p)} opacity={on ? 1 : /shoulder/.test(p.key) ? 0.6 : /lung/.test(p.key) ? 0.82 : 1}>
+              <g key={p.key} transform={organT(p)} opacity={on ? 1 : /shoulder/.test(p.key) ? 0.6 : /lung/.test(p.key) ? 0.82 : p.key === "liver" ? 0.8 : 1}>
                 {art.vert ? Array.from({ length: Math.max(6, Math.round(p.semi[0] / 1.6)) }, (_, i, _a, n = Math.max(6, Math.round(p.semi[0] / 1.6))) => {
                   const w = 2 / n;
                   return <rect key={i} x={-1 + i * w + w * 0.12} y={-0.62} width={w * 0.76} height={1.24} rx={w * 0.38} fill="#e4d9c2" stroke={st} strokeWidth={sw} vectorEffect="non-scaling-stroke" />;
